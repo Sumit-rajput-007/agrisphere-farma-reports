@@ -1,7 +1,7 @@
 # Agrisphere: manual deployment
 
 This standalone version uses HTML, CSS, browser JavaScript, Node.js HTTP APIs,
-and a JSON file for storage. The local assistant answers reminder and notification-status questions without ChatGPT or Ollama.
+and a JSON file for storage. The local assistant answers reminder and notification-status questions without ChatGPT or Ollama. Chat is disabled on Render and in production mode.
 Records, analytics, profile, in-app reminders, report snapshots, CSV and HTML
 downloads remain available. PDF export uses the browser's Print > Save as PDF.
 It is one shared farm workspace, not separate accounts for multiple farmers.

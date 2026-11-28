@@ -61,7 +61,7 @@ async function refresh() {
   state = await api('/state');
 
   $('#mode').textContent =
-    'Local assistant';
+    state.mode === 'local' ? 'Local assistant' : 'Assistant off';
 
   $('#alert-count').textContent = state.profile.reminders
     ? state.reminders.filter(r => !r.done && r.dueDate <= today()).length
@@ -197,19 +197,20 @@ function reportRows() {
 }
 
 function chat() {
+  const enabled = state.mode === 'local';
   const c = state.conversations.find(c => c.id === conversationId);
 
   return `
     <div class="card">
       <div class="row">
         <h2>Farm assistant</h2>
-        <button
+        ${enabled ? `<button
           class="secondary"
           id="new-chat"
           ${chatBusy ? 'disabled' : ''}
         >
           New conversation
-        </button>
+        </button>` : ''}
       </div>
 
       <div class="chat-area" aria-live="polite">
@@ -234,15 +235,15 @@ function chat() {
           </div>
         `).join('') : `
           <div class="empty">
-            <p>Check saved farm reminders and the in-app notification badge.</p>
+            ${enabled ? `<p>Check saved farm reminders and the in-app notification badge.</p>
             <button class="secondary" data-prompt="Are any notifications due?">
               Check notifications
-            </button>
+            </button>` : 'The farm assistant is available only when running locally.'}
           </div>
         `}
       </div>
 
-      <form id="chat-form">
+      ${enabled ? `<form id="chat-form">
         <label for="question">Your question</label>
         <textarea
           id="question"
@@ -256,7 +257,7 @@ function chat() {
         <button class="primary" ${chatBusy ? 'disabled' : ''}>
           ${chatBusy ? 'Preparing response…' : 'Send question'}
         </button>
-      </form>
+      </form>` : ''}
     </div>
   `;
 }

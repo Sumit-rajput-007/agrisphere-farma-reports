@@ -8,6 +8,10 @@ import { createApp } from '../server.js';
 test('deployment authentication, local assistant, records, reports and persistence', async () => {
   const directory=mkdtempSync(join(tmpdir(),'agrisphere-test-'));
   const oldPassword=process.env.APP_PASSWORD;
+  const oldRender=process.env.RENDER;
+  const oldNodeEnv=process.env.NODE_ENV;
+  delete process.env.RENDER;
+  process.env.NODE_ENV='test';
   process.env.APP_PASSWORD='test-only-password-123';
   let app;
   const start=async()=>{app=createApp({directory});await new Promise(r=>app.listen(0,'127.0.0.1',r));return `http://127.0.0.1:${app.address().port}`;};
@@ -65,9 +69,22 @@ test('deployment authentication, local assistant, records, reports and persisten
     assert.ok(saved.records.some(r=>r.id===record.id));
     assert.equal(saved.reminders.find(r=>r.id===reminder.id).done,true);
     assert.equal((await call(`/api/records/${record.id}`,'DELETE')).status,200);
+    await stop();
+    process.env.RENDER = 'true';
+    base = await start();
+    assert.equal((await (await call('/api/state')).json()).mode, 'disabled');
+    assert.equal((await call('/api/chat', 'POST', { message: 'Any reminders?' })).status, 403);
+    assert.equal((await call('/api/reminders', 'POST', { title: 'Hosted reminder', dueDate: '2026-11-28' })).status, 201);
+    await stop();
+    delete process.env.RENDER;
+    process.env.NODE_ENV = 'production';
+    base = await start();
+    assert.equal((await call('/api/chat', 'POST', { message: 'Any reminders?' })).status, 403);
   } finally {
     if(app?.listening)await stop();
     if(oldPassword===undefined)delete process.env.APP_PASSWORD;else process.env.APP_PASSWORD=oldPassword;
+    if(oldRender===undefined)delete process.env.RENDER;else process.env.RENDER=oldRender;
+    if(oldNodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldNodeEnv;
     rmSync(directory,{recursive:true,force:true});
   }
 });

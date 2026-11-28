@@ -77,7 +77,9 @@ export function createApp({
   fetcher = fetch
 } = {}) {
   const store = createStore(directory);
-  const mode = 'local';
+  const mode = process.env.RENDER === 'true' || process.env.NODE_ENV === 'production'
+    ? 'disabled'
+    : 'local';
   const publicOrigin = process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN).origin : null;
   const password = process.env.APP_PASSWORD;
   if (process.env.NODE_ENV === 'production' && (!password || password.length < 12)) throw new Error('Set APP_PASSWORD to at least 12 characters.');
@@ -236,6 +238,8 @@ export function createApp({
       }
 
       if (method === 'POST' && path === '/api/chat') {
+        if (mode === 'disabled') fail('The farm assistant is available only when running locally.', 403);
+
         const b = await body(req);
         const message = str(b.message, 'Question', 3000);
         const today = date(b.today ?? new Date().toISOString().slice(0, 10));
@@ -401,6 +405,6 @@ if (
   });
 
   app.listen(port, process.env.HOST || '0.0.0.0', () => {
-    console.log(`Agrisphere listening on port ${app.address().port}; local assistant enabled`);
+    console.log(`Agrisphere listening on port ${app.address().port}`);
   });
 }
