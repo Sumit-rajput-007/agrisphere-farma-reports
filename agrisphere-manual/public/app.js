@@ -61,7 +61,7 @@ async function refresh() {
   state = await api('/state');
 
   $('#mode').textContent =
-    'AI chat disabled';
+    'Local assistant';
 
   $('#alert-count').textContent = state.profile.reminders
     ? state.reminders.filter(r => !r.done && r.dueDate <= today()).length
@@ -200,16 +200,9 @@ function chat() {
   const c = state.conversations.find(c => c.id === conversationId);
 
   return `
-    <div class="warning">
-      ${state.mode === 'demo'
-        ? 'Offline demo uses keyword retrieval and templates, not a live language model.'
-        : 'Live AI sends your farm context and messages to the configured provider after profile consent.'}
-      Starter notes are not verified local agronomic guidance.
-    </div>
-
     <div class="card">
       <div class="row">
-        <h2>Your farming questions, in one place</h2>
+        <h2>Farm assistant</h2>
         <button
           class="secondary"
           id="new-chat"
@@ -241,31 +234,10 @@ function chat() {
           </div>
         `).join('') : `
           <div class="empty">
-            <h2>What would you like to understand?</h2>
-            <p>
-              Ask about your records, soil observations,
-              crop symptoms or irrigation records.
-            </p>
-            <div class="actions">
-              <button
-                class="secondary"
-                data-prompt="Summarize my farm expenses"
-              >
-                Summarize expenses
-              </button>
-              <button
-                class="secondary"
-                data-prompt="What soil information should I record?"
-              >
-                Soil records
-              </button>
-              <button
-                class="secondary"
-                data-prompt="Can you give a weather forecast?"
-              >
-                Weather availability
-              </button>
-            </div>
+            <p>Check saved farm reminders and the in-app notification badge.</p>
+            <button class="secondary" data-prompt="Are any notifications due?">
+              Check notifications
+            </button>
           </div>
         `}
       </div>
@@ -277,7 +249,7 @@ function chat() {
           name="message"
           rows="3"
           maxlength="3000"
-          placeholder="Ask a farming or recordkeeping question…"
+          placeholder="Ask about reminders or notifications…"
           required
           ${chatBusy ? 'disabled' : ''}
         ></textarea>
@@ -767,6 +739,7 @@ document.addEventListener('submit', async event => {
 
       const r = await api('/chat', 'POST', {
         message: b.message,
+        today: today(),
         conversationId
       });
 
@@ -826,7 +799,6 @@ setInterval(() => {
 refresh().catch(e => {
   notify(`Unable to load the workspace: ${e.message}`);
 });
-chat = function () { const c=state.conversations.find(c=>c.id===conversationId); return '<div class="warning">AI chat is disabled on this hosted version.</div>' + (c ? '<div class="card">'+c.messages.map(m=>'<div class="message"><small>'+escape(m.role)+'</small><pre>'+escape(m.text)+'</pre></div>').join('')+'</div>' : ''); };
 
 const hostedObserver = new MutationObserver(() => { const consent=document.querySelector('input[name="aiConsent"]'); if(consent){consent.checked=false;consent.disabled=true;consent.closest('label').hidden=true;} const language=document.querySelector('select[name="language"]');if(language){language.closest('label').hidden=true;} }); hostedObserver.observe(document.querySelector('#content'),{childList:true});
 

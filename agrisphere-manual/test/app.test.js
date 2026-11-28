@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server.js';
 
-test('deployment authentication, disabled AI, records, reports and persistence', async () => {
+test('deployment authentication, local assistant, records, reports and persistence', async () => {
   const directory=mkdtempSync(join(tmpdir(),'agrisphere-test-'));
   const oldPassword=process.env.APP_PASSWORD;
   process.env.APP_PASSWORD='test-only-password-123';
@@ -19,17 +19,45 @@ test('deployment authentication, disabled AI, records, reports and persistence',
     assert.equal((await fetch(base+'/api/state')).status,401);
     assert.equal((await fetch(base+'/healthz')).status,200);
     assert.equal((await call('/')).status,200);
-    assert.equal((await call('/api/chat','POST',{})).status,403);
+    assert.equal((await call('/api/chat','POST',{})).status,400);
     const initial=await (await call('/api/state')).json();
-    assert.equal(initial.mode,'disabled');
+    assert.equal(initial.mode,'local');
     assert.equal((await call('/api/profile','PUT',{...initial.profile,name:'Test farmer'})).status,200);
     const record=await (await call('/api/records','POST',{date:'2020-01-01',type:'revenue',category:'Sale',amount:1000,note:''})).json();
     const report=await (await call('/api/reports','POST',{from:'2020-01-01',to:'2020-01-31'})).json();
     assert.equal(report.analytics.revenue,1000);
     assert.match(await (await call(`/api/reports/${report.id}/csv`)).text(),/Sale/);
     assert.match(await (await call(`/api/reports/${report.id}/html`)).text(),/Revenue: INR 1000.00/);
-    const reminder=await (await call('/api/reminders','POST',{title:'Test reminder',dueDate:'2020-01-01'})).json();
-    assert.equal((await call(`/api/reminders/${reminder.id}`,'PATCH',{done:true})).status,200);
+    const ask = async (conversationId = null) => {
+      const response = await call('/api/chat', 'POST', {
+        message: 'pls check does any notification is triggering or not pls',
+        today: '2026-11-28',
+        conversationId
+      });
+      assert.equal(response.status, 200);
+      const chat = await response.json();
+      const state = await (await call('/api/state')).json();
+      return state.conversations.find(c => c.id === chat.conversationId);
+    };
+
+    const chat = await ask();
+    assert.match(chat.messages.at(-1).text, /No open reminders are due/);
+    const reminder = await (await call('/api/reminders', 'POST', {
+      title: 'Test reminder', dueDate: '2020-01-01'
+    })).json();
+    await call('/api/reminders', 'POST', { title: 'Check irrigation', dueDate: '2026-11-28' });
+    await call('/api/reminders', 'POST', { title: 'Future reminder', dueDate: '2026-11-29' });
+    const reply = (await ask(chat.id)).messages.at(-1).text;
+    assert.match(reply, /Notification badge count: 2/);
+    assert.match(reply, /Test reminder — overdue since 2020-01-01/);
+    assert.match(reply, /Check irrigation — due 2026-11-28/);
+    assert.match(reply, /Upcoming reminders: 1/);
+    assert.equal((await call(`/api/reminders/${reminder.id}`, 'PATCH', { done: true })).status, 200);
+    assert.match((await ask(chat.id)).messages.at(-1).text, /Notification badge count: 1/);
+    await call('/api/profile', 'PUT', { ...initial.profile, name: 'Test farmer', reminders: false });
+    const disabledBadge = (await ask(chat.id)).messages.at(-1).text;
+    assert.match(disabledBadge, /badge is turned off in Profile/);
+    assert.match(disabledBadge, /Check irrigation/);
     assert.equal((await fetch(base+'/api/profile',{method:'PUT',headers:{...headers,Origin:'https://other.example'},body:'{}'})).status,403);
     await stop();base=await start();
     const saved=await (await call('/api/state')).json();

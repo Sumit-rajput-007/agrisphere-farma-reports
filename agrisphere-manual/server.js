@@ -45,13 +45,39 @@ async function body(req) {
   }
 }
 
+function answerQuestion(message, state, today) {
+  if (!/\b(?:notif(?:ication)?s?|reminders?|alerts?)\b/i.test(message)) {
+    return 'I can check saved reminders and the in-app notification badge. Try asking “Are any notifications due?”';
+  }
+
+  const open = state.reminders.filter(reminder => !reminder.done);
+  const due = open.filter(reminder => reminder.dueDate <= today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const upcoming = open.length - due.length;
+
+  const badge = state.profile.reminders
+    ? `Notification badge count: ${due.length}.`
+    : 'The notification badge is turned off in Profile.';
+  const status = due.length
+    ? `${due.length} open reminder(s) due or overdue as of ${today}.`
+    : `No open reminders are due as of ${today}.`;
+  const entries = due.slice(0, 5).map(reminder =>
+    `• ${reminder.title} — ${reminder.dueDate < today ? 'overdue since' : 'due'} ${reminder.dueDate}`
+  );
+  const remaining = due.length > entries.length
+    ? [`See Notifications for the other ${due.length - entries.length} due reminders.`]
+    : [];
+
+  return [badge, status, ...entries, ...remaining, `Upcoming reminders: ${upcoming}.`].join('\n');
+}
+
 export function createApp({
   directory = process.env.DATA_DIR || join(root, 'data'),
   config = {},
   fetcher = fetch
 } = {}) {
   const store = createStore(directory);
-  const mode = 'disabled';
+  const mode = 'local';
   const publicOrigin = process.env.PUBLIC_ORIGIN ? new URL(process.env.PUBLIC_ORIGIN).origin : null;
   const password = process.env.APP_PASSWORD;
   if (process.env.NODE_ENV === 'production' && (!password || password.length < 12)) throw new Error('Set APP_PASSWORD to at least 12 characters.');
@@ -209,7 +235,36 @@ export function createApp({
         return send(200, { ok: true });
       }
 
-      if (path === '/api/chat') return send(403, {error:'AI assistant is disabled in this deployment.'});
+      if (method === 'POST' && path === '/api/chat') {
+        const b = await body(req);
+        const message = str(b.message, 'Question', 3000);
+        const today = date(b.today ?? new Date().toISOString().slice(0, 10));
+
+        const conversationId = store.update(s => {
+          let conversation;
+
+          if (b.conversationId != null) {
+            conversation = s.conversations.find(c => c.id === b.conversationId);
+            if (!conversation) fail('Conversation not found.', 404);
+          } else {
+            conversation = {
+              id: randomUUID(),
+              title: message.slice(0, 80),
+              createdAt: new Date().toISOString(),
+              messages: []
+            };
+            s.conversations.push(conversation);
+          }
+
+          conversation.messages.push(
+            { role: 'user', text: message },
+            { role: 'assistant', mode, text: answerQuestion(message, s, today) }
+          );
+          return conversation.id;
+        });
+
+        return send(200, { conversationId });
+      }
 
       if (
         method === 'DELETE' &&
@@ -346,6 +401,6 @@ if (
   });
 
   app.listen(port, process.env.HOST || '0.0.0.0', () => {
-    console.log(`Agrisphere listening on port ${app.address().port}; AI disabled`);
+    console.log(`Agrisphere listening on port ${app.address().port}; local assistant enabled`);
   });
 }

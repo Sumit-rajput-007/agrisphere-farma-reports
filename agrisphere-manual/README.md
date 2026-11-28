@@ -1,7 +1,7 @@
 # Agrisphere: manual deployment
 
 This standalone version uses HTML, CSS, browser JavaScript, Node.js HTTP APIs,
-and a JSON file for storage. AI is disabled. It does not require ChatGPT or Ollama.
+and a JSON file for storage. The local assistant answers reminder and notification-status questions without ChatGPT or Ollama.
 Records, analytics, profile, in-app reminders, report snapshots, CSV and HTML
 downloads remain available. PDF export uses the browser's Print > Save as PDF.
 It is one shared farm workspace, not separate accounts for multiple farmers.
@@ -84,7 +84,7 @@ automatically copied to the disk. A managed database is a future alternative.
 5. Add a reminder, mark it complete, and show the report in History.
 6. Explain: browser sends HTTP API requests; Node validates input; the server
    writes JSON; analytics calculate recorded revenue minus expenses; reports
-   preserve snapshots. Reminders are in-app only. AI is disabled in this version.
+   preserve snapshots. Reminders are in-app only. Ask the local assistant “Are any notifications due?” to check the badge and see due reminders.
 
 The earlier ChatGPT-hosted version and laptop data are separate from this copy.
 No personal records, model credentials, or existing hosting credentials are included.
